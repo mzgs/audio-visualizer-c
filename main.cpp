@@ -72,11 +72,6 @@ typedef enum {
     BG_GRAY
 } BgColor;
 
-typedef enum {
-    PROCESS_FAST,
-    PROCESS_PARALLEL
-} ProcessType;
-
 typedef struct {
     char *input_file;
     char *output_file;
@@ -88,7 +83,6 @@ typedef struct {
     BgColor bg_color;
     int width;
     int height;
-    ProcessType process_type;
 } Config;
 
 typedef struct {
@@ -425,17 +419,6 @@ static bool parse_bg_color(const char *s, BgColor *out) {
     return true;
 }
 
-static bool parse_process_type(const char *s, ProcessType *out) {
-    if (strcmp(s, "fast") == 0) {
-        *out = PROCESS_FAST;
-    } else if (strcmp(s, "parallel") == 0) {
-        *out = PROCESS_PARALLEL;
-    } else {
-        return false;
-    }
-    return true;
-}
-
 static void print_usage(const char *prog) {
     fprintf(
         stderr,
@@ -449,8 +432,7 @@ static void print_usage(const char *prog) {
         "  -t <type>           Visualization type\n"
         "  --bg <color>        Background color\n"
         "  -w <pixels>         Width (default 1280)\n"
-        "  -H, --height <pix>  Height (default 720)\n"
-        "  --method <type>     fast|parallel (default parallel)\n",
+        "  -H, --height <pix>  Height (default 720)\n",
         prog
     );
 }
@@ -462,7 +444,6 @@ static bool parse_args(int argc, char **argv, Config *cfg) {
     static struct option long_options[] = {
         {"bg", required_argument, NULL, 1000},
         {"height", required_argument, NULL, 'H'},
-        {"method", required_argument, NULL, 1001},
         {0, 0, 0, 0}
     };
 
@@ -476,7 +457,6 @@ static bool parse_args(int argc, char **argv, Config *cfg) {
     cfg->bg_color = BG_GREEN;
     cfg->width = 1280;
     cfg->height = 720;
-    cfg->process_type = PROCESS_PARALLEL;
 
     if (cfg->output_file == NULL) {
         fprintf(stderr, "out of memory\n");
@@ -539,12 +519,6 @@ static bool parse_args(int argc, char **argv, Config *cfg) {
             case 1000:
                 if (!parse_bg_color(optarg, &cfg->bg_color)) {
                     fprintf(stderr, "invalid background color: %s\n", optarg);
-                    return false;
-                }
-                break;
-            case 1001:
-                if (!parse_process_type(optarg, &cfg->process_type)) {
-                    fprintf(stderr, "invalid process type: %s\n", optarg);
                     return false;
                 }
                 break;
@@ -1809,41 +1783,6 @@ static bool render_single_frame(const Visualizer *viz, const char *frame_dir, si
     return true;
 }
 
-static bool generate_frames_sequential(
-    const Visualizer *viz,
-    const char *frame_dir,
-    double progress_start,
-    double progress_end
-) {
-    size_t report_step = progress_report_step(viz->total_frames, 120);
-    int last_percent_tenths = -1;
-
-    emit_progress_line("Processed", viz->total_frames, progress_start, &last_percent_tenths, true);
-
-    for (size_t i = 0; i < viz->total_frames; i++) {
-        if (!render_single_frame(viz, frame_dir, i)) {
-            fprintf(stderr, "failed to render frame %zu\n", i);
-            return false;
-        }
-
-        if ((i + 1) % report_step == 0 || i + 1 == viz->total_frames) {
-            double stage_fraction = (double)(i + 1) / (double)viz->total_frames;
-            double overall_percent =
-                map_stage_progress(stage_fraction, progress_start, progress_end);
-            emit_progress_line(
-                "Processed",
-                viz->total_frames,
-                overall_percent,
-                &last_percent_tenths,
-                false
-            );
-        }
-    }
-
-    emit_progress_line("Processed", viz->total_frames, progress_end, &last_percent_tenths, true);
-    return true;
-}
-
 static void *frame_worker(void *arg) {
     WorkerCtx *ctx = (WorkerCtx *)arg;
 
@@ -2170,7 +2109,6 @@ static bool create_video(Visualizer *viz) {
     const double render_end = 90.0;
     const double assemble_start = 90.0;
     const double assemble_end = 99.0;
-    bool ok;
 
     if (!load_audio(viz)) {
         return false;
@@ -2184,12 +2122,7 @@ static bool create_video(Visualizer *viz) {
     }
 
     printf("Generating %zu frames...\n", viz->total_frames);
-    if (viz->config.process_type == PROCESS_FAST) {
-        ok = generate_frames_sequential(viz, viz->temp_dir, render_start, render_end);
-    } else {
-        ok = generate_frames_parallel(viz, viz->temp_dir, render_start, render_end);
-    }
-    if (!ok) {
+    if (!generate_frames_parallel(viz, viz->temp_dir, render_start, render_end)) {
         return false;
     }
 

@@ -29,7 +29,6 @@ make
 - `--bg <color>`: background color
 - `-w <pixels>`: width (default `1280`)
 - `-H, --height <pixels>`: height (default `720`)
-- `--method <fast|parallel>`: frame generation mode
 
 ### Color Schemes
 

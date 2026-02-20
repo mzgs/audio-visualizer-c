@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ROOT_DIR/main.cpp"
 OUT_DIR="$ROOT_DIR/release"
-MAC_OUT="$OUT_DIR/audio-spectrum-macos-arm64"
-WIN_OUT="$OUT_DIR/audio-spectrum-windows-x64.exe"
+MAC_OUT="$OUT_DIR/mac_arm64/audio-spectrum"
+WIN_OUT="$OUT_DIR/windows64/audio-spectrum.exe"
 
 if [[ ! -f "$SRC" ]]; then
   echo "error: source file not found: $SRC" >&2
@@ -13,6 +13,7 @@ if [[ ! -f "$SRC" ]]; then
 fi
 
 mkdir -p "$OUT_DIR"
+mkdir -p "$OUT_DIR/mac_arm64" "$OUT_DIR/windows64"
 
 echo "Building macOS arm64 binary..."
 c++ -O3 -std=c++17 -Wall -Wextra -pedantic \
@@ -50,4 +51,3 @@ echo
 echo "Build complete:"
 echo "  $MAC_OUT"
 echo "  $WIN_OUT"
-
