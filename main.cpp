@@ -4,7 +4,7 @@
 #include <getopt.h>
 #include <math.h>
 #include <pthread.h>
-#include <stdatomic.h>
+#include <atomic>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -27,6 +27,13 @@
 #define SAMPLE_RATE 22050
 #define WINDOW_SIZE 2048
 #define PI 3.14159265358979323846
+
+using std::atomic_fetch_add;
+using std::atomic_init;
+using std::atomic_int;
+using std::atomic_load;
+using std::atomic_size_t;
+using std::atomic_store;
 
 typedef struct {
     uint8_t r;
